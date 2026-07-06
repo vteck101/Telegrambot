@@ -1,0 +1,54 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-telegrambot}
+      POSTGRES_USER: ${POSTGRES_USER:-telegrambot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-telegrambot} -d ${POSTGRES_DB:-telegrambot}']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-telegrambot}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-telegrambot}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      MINI_APP_URL: ${MINI_APP_URL}
+      PORT: 3002
+      CORS_ORIGIN: ${CORS_ORIGIN:-https://tg.dvn.nagapoollay.com}
+    networks:
+      - default
+
+  miniapp:
+    build:
+      context: ./miniapp
+      args:
+        VITE_API_URL: ${VITE_API_URL:-}
+    container_name: telegrambot-miniapp
+    restart: unless-stopped
+    depends_on:
+      - backend
+    networks:
+      - default
+      - traefik
+
+networks:
+  default:
+    name: telegrambot_default
+  traefik:
+    external: true
+    name: dvn-productions_default
+
+volumes:
+  postgres_data:

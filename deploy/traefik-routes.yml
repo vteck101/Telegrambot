@@ -1,0 +1,26 @@
+# Append these routes to ~/dvn-productions/traefik-dynamic.yml on the VPS
+# (under http.routers and http.services), then:
+#   cd ~/dvn-productions && docker compose restart traefik
+
+http:
+  routers:
+    telegrambot-http:
+      rule: Host(`tg.dvn.nagapoollay.com`)
+      entryPoints:
+        - web
+      middlewares:
+        - dvn-https-redirect
+      service: telegrambot-miniapp
+    telegrambot-websecure:
+      rule: Host(`tg.dvn.nagapoollay.com`)
+      entryPoints:
+        - websecure
+      service: telegrambot-miniapp
+      tls:
+        certResolver: myresolver
+
+  services:
+    telegrambot-miniapp:
+      loadBalancer:
+        servers:
+          - url: http://telegrambot-miniapp:80
